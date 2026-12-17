@@ -224,38 +224,93 @@ void apply_ann_one_layer_charge(
   energy -= b1[0];
 }
 
-void find_fc(double rc, double rcinv, double d12, double& fc)
+void smooth_step_fc(const double x, const double t, const int smooth_cutoff, double& fc)
+{
+  if (smooth_cutoff == 2) {
+    const double t2 = t * t;
+    fc = (t2 * t) * (1.0 + x * (3.0 + 6.0 * x));
+  } else if (smooth_cutoff == 3) {
+    const double t2 = t * t;
+    fc = (t2 * t2) * (1.0 + x * (4.0 + x * (10.0 + 20.0 * x)));
+  } else if (smooth_cutoff == 4) {
+    const double t2 = t * t;
+    fc = (t2 * t2 * t) * (1.0 + x * (5.0 + x * (15.0 + x * (35.0 + 70.0 * x))));
+  } else {
+    fc = 0.5 * cos(PI * x) + 0.5;
+  }
+}
+
+void smooth_step_fc_and_fcp(
+  const double x,
+  const double t,
+  const double inv_len,
+  const int smooth_cutoff,
+  double& fc,
+  double& fcp)
+{
+  if (smooth_cutoff == 2) {
+    const double t2 = t * t;
+    const double x2 = x * x;
+    fc = (t2 * t) * (1.0 + x * (3.0 + 6.0 * x));
+    fcp = -30.0 * (x2 * t2) * inv_len;
+  } else if (smooth_cutoff == 3) {
+    const double t2 = t * t;
+    const double xt = x * t;
+    fc = (t2 * t2) * (1.0 + x * (4.0 + x * (10.0 + 20.0 * x)));
+    fcp = -140.0 * (xt * xt * xt) * inv_len;
+  } else if (smooth_cutoff == 4) {
+    const double t2 = t * t;
+    const double xt = x * t;
+    const double xt2 = xt * xt;
+    fc = (t2 * t2 * t) * (1.0 + x * (5.0 + x * (15.0 + x * (35.0 + 70.0 * x))));
+    fcp = -630.0 * (xt2 * xt2) * inv_len;
+  } else {
+    fc = 0.5 * cos(PI * x) + 0.5;
+    fcp = -PI_HALF * sin(PI * x) * inv_len;
+  }
+}
+
+void find_fc(double rc, double rcinv, double d12, double& fc, int smooth_cutoff = 1)
 {
   if (d12 < rc) {
     double x = d12 * rcinv;
-    fc = 0.5 * cos(PI * x) + 0.5;
+    double t = (rc - d12) * rcinv;
+    smooth_step_fc(x, t, smooth_cutoff, fc);
   } else {
     fc = 0.0;
   }
 }
 
-void find_fc_and_fcp(double rc, double rcinv, double d12, double& fc, double& fcp)
+void find_fc_and_fcp(
+  double rc, double rcinv, double d12, double& fc, double& fcp, int smooth_cutoff = 1)
 {
   if (d12 < rc) {
     double x = d12 * rcinv;
-    fc = 0.5 * cos(PI * x) + 0.5;
-    fcp = -PI_HALF * sin(PI * x);
-    fcp *= rcinv;
+    double t = (rc - d12) * rcinv;
+    smooth_step_fc_and_fcp(x, t, rcinv, smooth_cutoff, fc, fcp);
   } else {
     fc = 0.0;
     fcp = 0.0;
   }
 }
 
-void find_fc_and_fcp_zbl(double r1, double r2, double d12, double& fc, double& fcp)
+void find_fc_and_fcp_zbl(
+  double r1, double r2, double d12, double& fc, double& fcp, int smooth_cutoff = 1)
 {
   if (d12 < r1) {
     fc = 1.0;
     fcp = 0.0;
   } else if (d12 < r2) {
-    double pi_factor = PI / (r2 - r1);
-    fc = cos(pi_factor * (d12 - r1)) * 0.5 + 0.5;
-    fcp = -sin(pi_factor * (d12 - r1)) * pi_factor * 0.5;
+    if (smooth_cutoff == 1) {
+      double pi_factor = PI / (r2 - r1);
+      fc = cos(pi_factor * (d12 - r1)) * 0.5 + 0.5;
+      fcp = -sin(pi_factor * (d12 - r1)) * pi_factor * 0.5;
+    } else {
+      double inv_dr = 1.0 / (r2 - r1);
+      double x = (d12 - r1) * inv_dr;
+      double t = (r2 - d12) * inv_dr;
+      smooth_step_fc_and_fcp(x, t, inv_dr, smooth_cutoff, fc, fcp);
+    }
   } else {
     fc = 0.0;
     fcp = 0.0;
@@ -277,7 +332,8 @@ void find_f_and_fp_zbl(
   double d12,
   double d12inv,
   double& f,
-  double& fp)
+  double& fp,
+  int smooth_cutoff = 1)
 {
   double x = d12 * a_inv;
   f = fp = 0.0;
@@ -291,13 +347,20 @@ void find_f_and_fp_zbl(
   fp = fp * d12inv - f * d12inv * d12inv;
   f *= d12inv;
   double fc, fcp;
-  find_fc_and_fcp_zbl(rc_inner, rc_outer, d12, fc, fcp);
+  find_fc_and_fcp_zbl(rc_inner, rc_outer, d12, fc, fcp, smooth_cutoff);
   fp = fp * fc + f * fcp;
   f *= fc;
 }
 
 void find_f_and_fp_zbl(
-  double* zbl_para, double zizj, double a_inv, double d12, double d12inv, double& f, double& fp)
+  double* zbl_para,
+  double zizj,
+  double a_inv,
+  double d12,
+  double d12inv,
+  double& f,
+  double& fp,
+  int smooth_cutoff = 1)
 {
   double x = d12 * a_inv;
   f = fp = 0.0;
@@ -310,7 +373,7 @@ void find_f_and_fp_zbl(
   fp = fp * d12inv - f * d12inv * d12inv;
   f *= d12inv;
   double fc, fcp;
-  find_fc_and_fcp_zbl(zbl_para[0], zbl_para[1], d12, fc, fcp);
+  find_fc_and_fcp_zbl(zbl_para[0], zbl_para[1], d12, fc, fcp, smooth_cutoff);
   fp = fp * fc + f * fcp;
   f *= fc;
 }
@@ -1765,7 +1828,8 @@ void construct_table_radial_or_angular(
   const double* rc_type,
   const double* c,
   double* gn,
-  double* gnp)
+  double* gnp,
+  const int smooth_cutoff = 1)
 {
   for (int table_index = 0; table_index < table_length; ++table_index) {
     for (int t1 = 0; t1 < num_types; ++t1) {
@@ -1774,7 +1838,7 @@ void construct_table_radial_or_angular(
         double rcinv = 1.0 / rc;
         double d12 = table_index * table_resolution * rc;
         double fc12, fcp12;
-        find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+        find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, smooth_cutoff);
         int t12 = t1 * num_types + t2;
         double fn12[MAX_NUM_N];
         double fnp12[MAX_NUM_N];
