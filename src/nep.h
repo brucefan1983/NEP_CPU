@@ -27,6 +27,7 @@ public:
 
     int charge_mode = 0;
     int model_type = 0; // 0=potential, 1=dipole, 2=polarizability
+    int smooth_cutoff = 1;
     double rc_radial_max = 0.0;
     double rc_angular_max = 0.0;
     double rc_radial[94];

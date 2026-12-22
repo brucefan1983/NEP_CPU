@@ -110,7 +110,7 @@ void find_descriptor_small_box(
       int t2 = g_type[n2];
       double rc = (paramb.rc_radial[t1] + paramb.rc_radial[t2]) * 0.5;
       double rcinv = 1.0 / rc;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_radial, rcinv, d12, fc12, fn12);
       for (int n = 0; n <= paramb.n_max_radial; ++n) {
@@ -148,7 +148,7 @@ void find_descriptor_small_box(
       double fc12;
       double rc = (paramb.rc_angular[t1] + paramb.rc_angular[t2]) * 0.5;
       double rcinv = 1.0 / rc;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_angular, rcinv, d12, fc12, fn12);
 #endif
@@ -290,7 +290,7 @@ void find_force_radial_small_box(
       double fc12, fcp12;
       double rc = (paramb.rc_radial[t1] + paramb.rc_radial[t2]) * 0.5;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
       find_fn_and_fnp(paramb.basis_size_radial, rcinv, d12, fc12, fcp12, fn12, fnp12);
@@ -418,7 +418,7 @@ void find_force_angular_small_box(
       double fc12, fcp12;
       double rc = (paramb.rc_angular[t1] + paramb.rc_angular[t2]) * 0.5;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
 
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
@@ -520,7 +520,7 @@ void find_force_ZBL_small_box(
         for (int i = 0; i < 10; ++i) {
           ZBL_para[i] = zbl.para[10 * zbl_index + i];
         }
-        find_f_and_fp_zbl(ZBL_para, zizj, a_inv, d12, d12inv, f, fp);
+        find_f_and_fp_zbl(ZBL_para, zizj, a_inv, d12, d12inv, f, fp, paramb.smooth_cutoff);
       } else {
         double rc_inner = zbl.rc_inner;
         double rc_outer = zbl.rc_outer;
@@ -531,7 +531,7 @@ void find_force_ZBL_small_box(
             rc_outer);
           rc_inner = 0.0;
         }
-        find_f_and_fp_zbl(zizj, a_inv, rc_inner, rc_outer, d12, d12inv, f, fp);
+        find_f_and_fp_zbl(zizj, a_inv, rc_inner, rc_outer, d12, d12inv, f, fp, paramb.smooth_cutoff);
       }
       double f2 = fp * d12inv * 0.5;
       double f12[3] = {r12[0] * f2, r12[1] * f2, r12[2] * f2};
@@ -597,7 +597,7 @@ void find_descriptor_small_box(
       int t2 = g_type[n2];
       double rc = paramb.rc_radial_max;
       double rcinv = 1.0 / rc;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_radial, rcinv, d12, fc12, fn12);
       for (int n = 0; n <= paramb.n_max_radial; ++n) {
@@ -622,7 +622,7 @@ void find_descriptor_small_box(
       double fc12;
       double rc = paramb.rc_angular_max;
       double rcinv = 1.0 / rc;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_angular, rcinv, d12, fc12, fn12);
       for (int n = 0; n <= paramb.n_max_angular; ++n) {
@@ -745,7 +745,7 @@ void find_force_radial_small_box(
       double fc12, fcp12;
       double rc = paramb.rc_radial_max;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
       find_fn_and_fnp(paramb.basis_size_radial, rcinv, d12, fc12, fcp12, fn12, fnp12);
@@ -836,7 +836,7 @@ void find_force_angular_small_box(
       double fc12, fcp12;
       double rc = paramb.rc_angular_max;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
 
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
@@ -925,7 +925,7 @@ void find_bec_radial_small_box(
       double fc12, fcp12;
       double rc = paramb.rc_radial_max;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
       double f12[3] = {0.0};
@@ -1014,7 +1014,7 @@ void find_bec_angular_small_box(
       int t2 = g_type[n2];
       double rc = paramb.rc_angular_max;
       double rcinv = 1.0 / rc;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
 
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
@@ -1425,7 +1425,7 @@ void find_descriptor_for_lammps(
       }
 #else
       double fc12;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_radial, rcinv, d12, fc12, fn12);
       for (int n = 0; n <= paramb.n_max_radial; ++n) {
@@ -1464,7 +1464,7 @@ void find_descriptor_for_lammps(
       int t12 = t1 * paramb.num_types + t2;
 #else
       double fc12;
-      find_fc(rc, rcinv, d12, fc12);
+      find_fc(rc, rcinv, d12, fc12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       find_fn(paramb.basis_size_angular, rcinv, d12, fc12, fn12);
 #endif
@@ -1575,7 +1575,7 @@ void find_force_radial_for_lammps(
       }
 #else
       double fc12, fcp12;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
       find_fn_and_fnp(paramb.basis_size_radial, rcinv, d12, fc12, fcp12, fn12, fnp12);
@@ -1696,7 +1696,7 @@ void find_force_angular_for_lammps(
       }
 #else
       double fc12, fcp12;
-      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12);
+      find_fc_and_fcp(rc, rcinv, d12, fc12, fcp12, paramb.smooth_cutoff);
       double fn12[MAX_NUM_N];
       double fnp12[MAX_NUM_N];
       find_fn_and_fnp(paramb.basis_size_angular, rcinv, d12, fc12, fcp12, fn12, fnp12);
@@ -1804,7 +1804,7 @@ void find_force_ZBL_for_lammps(
         for (int i = 0; i < 10; ++i) {
           ZBL_para[i] = zbl.para[10 * zbl_index + i];
         }
-        find_f_and_fp_zbl(ZBL_para, zizj, a_inv, d12, d12inv, f, fp);
+        find_f_and_fp_zbl(ZBL_para, zizj, a_inv, d12, d12inv, f, fp, paramb.smooth_cutoff);
       } else {
         double rc_inner = zbl.rc_inner;
         double rc_outer = zbl.rc_outer;
@@ -1815,7 +1815,7 @@ void find_force_ZBL_for_lammps(
             rc_outer);
           rc_inner = 0.0;
         }
-        find_f_and_fp_zbl(zizj, a_inv, rc_inner, rc_outer, d12, d12inv, f, fp);
+        find_f_and_fp_zbl(zizj, a_inv, rc_inner, rc_outer, d12, d12inv, f, fp, paramb.smooth_cutoff);
       }
       double f2 = fp * d12inv * 0.5;
       double f12[3] = {r12[0] * f2, r12[1] * f2, r12[2] * f2};
@@ -1905,6 +1905,7 @@ void NEP::init_from_file(const std::string& potential_filename, const bool is_ra
   paramb.rc_radial_max = *std::max_element(model.rc_radial.begin(), model.rc_radial.end());
   paramb.rc_angular_max = *std::max_element(model.rc_angular.begin(), model.rc_angular.end());
   paramb.n_max_radial = model.n_max_radial;
+  paramb.smooth_cutoff = model.smooth_cutoff;
   paramb.n_max_angular = model.n_max_angular;
   paramb.basis_size_radial = model.basis_size_radial;
   paramb.basis_size_angular = model.basis_size_angular;
@@ -2073,11 +2074,12 @@ void NEP::construct_table(double* parameters)
   double* c_pointer = parameters + annmb.num_para_ann;
   construct_table_radial_or_angular(
     paramb.num_types, paramb.num_types_sq, paramb.n_max_radial,
-    paramb.basis_size_radial, paramb.rc_radial, c_pointer, gn_radial.data(), gnp_radial.data());
+    paramb.basis_size_radial, paramb.rc_radial, c_pointer, gn_radial.data(), gnp_radial.data(),
+    paramb.smooth_cutoff);
   construct_table_radial_or_angular(
     paramb.num_types, paramb.num_types_sq, paramb.n_max_angular,
     paramb.basis_size_angular, paramb.rc_angular, c_pointer + paramb.num_c_radial,
-    gn_angular.data(), gnp_angular.data());
+    gn_angular.data(), gnp_angular.data(), paramb.smooth_cutoff);
 }
 #endif
 

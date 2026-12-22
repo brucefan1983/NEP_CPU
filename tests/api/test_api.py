@@ -881,3 +881,89 @@ class APITests(unittest.TestCase):
                     many = backend.run(MODELS[name], [cluster(), small_cell()], threads=3)
                     for a, b in zip(one, many):
                         self.compare_result(a, b, '1 vs 3 OpenMP threads', 3e-9, 3e-9)
+
+    def test_smooth_cutoff(self):
+        def smooth_fc(x, order):
+            t = 1.0 - x
+            if order == 1:
+                return 0.5 * (1.0 + math.cos(math.pi * x))
+            if order == 2:
+                return (t ** 3) * (10.0 - 15.0 * t + 6.0 * t * t)
+            if order == 3:
+                return (t ** 4) * (35.0 - 84.0 * t + 70.0 * t * t - 20.0 * (t ** 3))
+            if order == 4:
+                return (t ** 5) * (
+                    126.0 - 420.0 * t + 540.0 * t * t - 315.0 * (t ** 3) + 70.0 * (t ** 4)
+                )
+            raise ValueError(order)
+
+        base = model_text(zbl='zbl 0.8 1.6')
+        base_zbl_only = model_text(zbl='zbl 0.8 1.6', zero=True)
+        frame = cluster()
+        dimer_rad = pair((0, 0), 3.5)  # x = 3.5 / 5.0 = 0.7 (distinct values for all orders)
+        dimer_zbl = pair((0, 0), 1.0)  # x_zbl = (1.0 - 0.8) / (1.6 - 0.8) = 0.25
+        model = WORK / 'smooth_cutoff_test.txt'
+
+        for mode, backend in BACKENDS.items():
+            # Explicit smooth_cutoff 1 matches omitted default identically.
+            model.write_text(base)
+            default_res = backend.run(model, [frame])[0]
+            model.write_text(base.replace('n_max ', 'smooth_cutoff 1\nn_max ', 1))
+            explicit_one = backend.run(model, [frame])[0]
+            self.assertEqual(explicit_one, default_res)
+            self.compare_result(explicit_one, default_res, mode + '/smooth_cutoff 1 vs default', 1e-15, 1e-15)
+
+            # Independent polynomial oracle on radial descriptor and pure-ZBL energy.
+            model.write_text(base)
+            rad_base = backend.run(model, [dimer_rad])[0]['descriptor'][0][:3]
+            model.write_text(base_zbl_only)
+            zbl_base = backend.run(model, [dimer_zbl])[0]['total_energy']
+            self.assertGreater(abs(zbl_base), 1e-3)
+            self.assertGreater(max(abs(v) for v in rad_base), 1e-4)
+
+            for order in (2, 3, 4):
+                with self.subTest(mode=mode, order=order):
+                    model.write_text(base.replace('n_max ', f'smooth_cutoff {order}\nn_max ', 1))
+                    rad_ord = backend.run(model, [dimer_rad])[0]['descriptor'][0][:3]
+                    rad_ratio = smooth_fc(0.7, order) / smooth_fc(0.7, 1)
+                    rad_tol = 1e-12 if mode == 'analytic' else 5e-4
+                    self.close(
+                        rad_ord,
+                        [v * rad_ratio for v in rad_base],
+                        f'{mode}/smooth_cutoff {order} radial polynomial oracle',
+                        rad_tol,
+                        rad_tol,
+                    )
+
+                    model.write_text(base_zbl_only.replace('n_max ', f'smooth_cutoff {order}\nn_max ', 1))
+                    zbl_ord = backend.run(model, [dimer_zbl])[0]['total_energy']
+                    zbl_ratio = smooth_fc(0.25, order) / smooth_fc(0.25, 1)
+                    self.close(
+                        [zbl_ord],
+                        [zbl_base * zbl_ratio],
+                        f'{mode}/smooth_cutoff {order} ZBL polynomial oracle',
+                        1e-12,
+                        1e-12,
+                    )
+
+                    if mode == 'analytic':
+                        model.write_text(base.replace('n_max ', f'smooth_cutoff {order}\nn_max ', 1))
+                        self.check_derivatives(backend, model, frame)
+
+            # Out-of-range or malformed smooth_cutoff values are rejected.
+            for bad in ('smooth_cutoff 0', 'smooth_cutoff 5', 'smooth_cutoff 2 3', 'smooth_cutoff 2.5'):
+                with self.subTest(mode=mode, bad=bad):
+                    model.write_text(base.replace('n_max ', f'{bad}\nn_max ', 1))
+                    result, output = backend.invoke(model, [frame], 'load')
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn('smooth_cutoff', result.stdout + result.stderr)
+                    self.assertEqual(output, '')
+
+        # Cross-check analytic and table backends when both are enabled.
+        if 'analytic' in BACKENDS and 'table' in BACKENDS:
+            for order in (2, 3, 4):
+                with self.subTest(order=order, check='table_vs_analytic'):
+                    model.write_text(base.replace('n_max ', f'smooth_cutoff {order}\nn_max ', 1))
+                    ana = BACKENDS['analytic'].run(model, [frame])[0]
+                    tab = BACKENDS['table'].run(model, [frame])[0]
+                    self.compare_result(tab, ana, f'smooth_cutoff {order} table vs analytic', 1e-4, 1e-4)
